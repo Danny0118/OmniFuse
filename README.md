@@ -1,34 +1,45 @@
 # OmniFuse
 
+<p align="center">
+  <strong>English</strong> |
+  <a href="./README.zh-TW.md">繁體中文</a> |
+  <a href="./README.zh-CN.md">简体中文</a> |
+  <a href="./README.ja.md">日本語</a> |
+  <a href="./README.ko.md">한국어</a>
+</p>
+
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 [![CI & Security Gate](https://github.com/Danny0118/OmniFuse/actions/workflows/ci.yml/badge.svg)](https://github.com/Danny0118/OmniFuse/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20.0.0-339933.svg)](https://nodejs.org/)
 [![Dependencies](https://img.shields.io/badge/Runtime_Dependencies-0-brightgreen.svg)](./package.json)
+[![i18n](https://img.shields.io/badge/i18n-EN_%7C_繁中_%7C_简中_%7C_日本語_%7C_한국어-informational.svg)](#multi-language-support)
 
-**OmniFuse** 是一個開源（Apache-2.0）、零外部 Node.js 執行期相依的 **帕累托不退化雙模型融合 AI Agent 平台（Pareto Non-Degrading Dual-Model Fusion AI Agent）**。
+**OmniFuse** is an open-source (Apache-2.0), zero-dependency **Pareto Non-Degrading Dual-Model Fusion AI Agent** built on pure ESM Node.js.
 
-它解決了現今 AI Agent 在「單模型盲點與幻覺」和「多模型上下文翻倍、KV-Cache 失效率飆升」之間的兩難——讓你自由組合任意雲端 API（Anthropic Claude、OpenAI、DeepSeek、Gemini）與本機推理引擎（Ollama、vLLM、LM Studio）或 `.safetensors` 權重，透過 **L0/L1/L2 不可變前綴快取**、**雙軌陰影歷史（Dual-Track Shadow History）** 與 **標準 MCP 沙箱工具執行**，在確保雙模型融合分數不低於單一主力模型的同時，大幅壓低多輪 Token 成本與延遲。
+It tackles the core trade-off in coding and reasoning agents: running a single model leaves blind spots on multi-file refactors and edge cases, while naively running two models in parallel mutates prompt prefixes, breaks cloud prompt caching (triggering 12.5x cold-write pricing), and amplifies tail latency. OmniFuse combines any cloud API (**Anthropic Claude, OpenAI, DeepSeek, Google Gemini**) with local inference engines (**Ollama, vLLM, LM Studio**) or local `.safetensors` weights via **L0/L1/L2 immutable prefix caching**, **Dual-Track Shadow History**, and a built-in **MCP JSON-RPC 2.0 sandbox**—ensuring fused output never degrades below the stronger single model while dramatically reducing multi-turn token cost and latency.
 
 ---
 
-## 核心亮點與基準實測數據
+## Benchmarks & Key Metrics
 
-| 指標維度 | 傳統雙模型上下文直傳 | OmniFuse 架構實測 | 改善幅度 |
+All figures below are reproducible locally via `npm run bench:prefix` and `npm run bench:drr` (no API keys required):
+
+| Metric | Naive Dual-Model Direct Pass | OmniFuse Architecture | Improvement |
 | :--- | :---: | :---: | :---: |
-| 10 輪複雜編碼未快取 Prefill Tokens | 147,500 tokens | 13,550 tokens | **-90.8%** |
-| 10 輪雲端 API 總費用（基準模擬） | $1.3886 | $0.4217 | **-69.6%** |
-| 平均 Prefill 首字延遲（TTFT 基準） | 1,648 ms | 323 ms | **-80.4%** |
-| 跨檔案符號碰撞率（`file::symbol` 隔離） | 高風險 | **0 / 10** | 零符號覆蓋 |
-| 多租戶冷寫入風暴下企業租戶降級率（DRR vs FIFO） | 24.3% | **0.7%** | **-97.1%** |
-| DRR 10 萬次排程微基準吞吐 | — | 5.72 ms（17.48M ops/s） | 0.057 µs/req |
+| 10-Turn Uncached Prefill Tokens | 147,500 tokens | 13,550 tokens | **-90.8%** |
+| 10-Turn Simulated Cloud API Cost | $1.3886 | $0.4217 | **-69.6%** |
+| Mean Prefill Latency (TTFT Benchmark) | 1,648 ms | 323 ms | **-80.4%** |
+| Cross-File Symbol Collisions (`file::symbol` Guard) | High Risk | **0 / 10** | Zero Overwrites |
+| Enterprise Tenant Shed Rate under Cold-Write Storm (DRR vs FIFO) | 24.3% | **0.7%** | **-97.1%** |
+| Weighted DRR 100k-Op Micro-Benchmark Throughput | — | 5.72 ms (17.48M ops/s) | 0.057 µs/req |
 
 ---
 
-## 系統架構圖（Architecture）
+## Architecture
 
 ```mermaid
 flowchart TB
-    Client["開發者 / Web Studio / CLI / MCP Client"]
+    Client["Developer / Multilingual Web Studio / CLI / MCP Client"]
     Ingress["Sticky Ingress / API Gateway<br/>Consistent Hash on X-OmniFuse-Session"]
 
     subgraph Router["OmniFuse Router (Zero-Dependency Node.js)"]
@@ -57,125 +68,131 @@ flowchart TB
 
 ---
 
-## 快速上手指南（Quick Start）
+## Quick Start
 
-### 方式一：本機 Node.js 直接啟動（免安裝任何套件）
+### Option 1: Native Node.js (Zero `npm install` Required)
 
-需求：**Node.js >= 20.0.0**。
+Requirement: **Node.js >= 20.0.0**.
 
 ```bash
 git clone https://github.com/Danny0118/OmniFuse.git
 cd OmniFuse
 
-# 執行 6 項端到端融合、前綴快取與 MCP 沙箱測試
+# Run all 6 E2E fusion, prefix-cache, and MCP sandbox tests
 npm test
 
-# 啟動本機工作台與 MCP 端點
+# Start the local Web Studio (5-language UI) & MCP JSON-RPC 2.0 server
 npm start
 # Web Studio: http://127.0.0.1:4180/
 # MCP JSON-RPC 2.0: http://127.0.0.1:4180/mcp
 ```
 
-### 方式二：Docker / Docker Compose 一鍵啟動
+### Option 2: Docker / Docker Compose
 
 ```bash
-# 僅啟動 OmniFuse 核心服務（非 root 容器，內建 /api/health 探測）
+# Start OmniFuse core (non-root Alpine container with built-in /api/health probe)
 docker compose up --build -d
 
-# 驗證服務健康狀態
+# Verify health
 curl http://127.0.0.1:4180/api/health
 
-# 連同 Grafana 即時監控儀表板一併啟動
+# Start OmniFuse + pre-provisioned 10-panel Grafana monitoring dashboard
 docker compose --profile monitoring up --build -d
 ```
 
-### 方式三：發起你的第一次雙模型融合請求（API & CLI）
+### Option 3: Trigger Your First Dual-Model Fusion & Benchmarks
 
-透過內建離線回退模式，無須先填 API Key 即可測試完整融合管線；填入本機 Ollama 與雲端 Key 後即自動切換為真實模型呼叫：
+Built-in offline fallback lets you test the full fusion pipeline and UI before adding any API keys. Once you configure local Ollama/vLLM or cloud BYOK keys (stored locally only), OmniFuse seamlessly switches to live model calls:
 
 ```bash
-# 透過 REST API 執行帕累托不退化雙模型融合
+# Run Pareto non-degrading dual-model fusion via REST API
 curl -X POST http://127.0.0.1:4180/api/agent/fuse \
   -H "Content-Type: application/json" \
   -d '{
-    "prompt": "實作一個支援逾時取消與併發上限的非同步任務佇列",
+    "prompt": "Implement an async task queue with timeout cancellation and concurrency limits",
     "strategy": "best_of_both",
     "dualTrackMode": "milestone_hybrid",
     "sessionKey": "demo-session-01"
   }'
 
-# 或執行可重現基準測試與嚴格資安掃描
-npm run bench:prefix     # 前綴快取與雙軌歷史降本基準
-npm run bench:drr        # 多租戶加權 DRR vs FIFO 風暴壓測
-npm run security:scan    # 嚴格金鑰與個資路徑掃描
+# Run reproducible benchmarks and strict secret/PII security audit
+npm run bench:prefix     # L0/L1/L2 prefix cache & dual-track cost benchmark
+npm run bench:drr        # Multi-tenant Weighted DRR vs FIFO storm benchmark
+npm run security:scan    # Strict secret & PII scanner
 ```
 
 ---
 
-## Kubernetes 生產部署範例
+## Multi-Language Support
 
-本專案在 `deploy/k8s/` 與 `deploy/monitoring/` 隨附可直接套用的生產清單，涵蓋 Sticky Session Ingress、Redis 狀態層、vLLM Shadow GPU Pod、自訂指標非對稱 HPA 與 Grafana 10 面板儀表板。
+Both the repository documentation and the live Web Studio UI support **5 languages** out of the box with zero external dependencies:
 
-### 1. 最小化核心部署步驟
+- **Documentation**: [English](./README.md) · [繁體中文](./README.zh-TW.md) · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
+- **Web Studio UI (`http://127.0.0.1:4180/`)**: Auto-detects your browser locale and provides a live top-bar language switcher (`English / 繁體中文 / 简体中文 / 日本語 / 한국어`) persisted in `localStorage`.
+
+---
+
+## Kubernetes Production Deployment
+
+Production blueprints live in `deploy/k8s/` and `deploy/monitoring/`, including Sticky Session Ingress, Redis StatefulSet, vLLM FP8 Shadow GPU Pod, custom-metrics asymmetric HPA, and a 10-panel Grafana dashboard.
 
 ```bash
-# 1. 套用 Namespace、ConfigMap、Redis、OmniFuse Router、Sticky Ingress、vLLM GPU Shadow Pod 與 NetworkPolicy
+# 1. Apply Namespace, ConfigMap, Redis, Router, Sticky Ingress, vLLM Shadow Pod & NetworkPolicy
 kubectl apply -f deploy/k8s/omnifuse-v32-manifests.yaml
 
-# 2. 注入雲端模型 API Key（BYOK Secret，請勿寫死於 YAML）
+# 2. Inject BYOK cloud API keys as a Kubernetes Secret (never hardcode in YAML)
 kubectl create secret generic omnifuse-upstream-keys \
   -n omnifuse-prod \
   --from-literal=ANTHROPIC_API_KEY="<YOUR_ANTHROPIC_KEY>" \
   --from-literal=OPENAI_API_KEY="<YOUR_OPENAI_KEY>" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-# 3. 套用 ServiceMonitor、PrometheusRule、Prometheus Adapter 規則與雙組非對稱 HPA
+# 3. Apply ServiceMonitor, PrometheusRule, Prometheus Adapter rules & Dual HPA
 kubectl apply -f deploy/k8s/omnifuse-v32-autoscaling-metrics.yaml
 
-# 4. 自動掛載 Grafana 即時監控儀表板（適用 kube-prometheus-stack）
+# 4. Provision the 10-panel Grafana dashboard (kube-prometheus-stack sidecar)
 kubectl create configmap omnifuse-v32-grafana-dashboard \
   -n monitoring \
   --from-file="omnifuse-v32.json=deploy/monitoring/omnifuse-v32-grafana-dashboard.json" \
   --dry-run=client -o yaml | kubectl label --local -f - grafana_dashboard=1 -o yaml | kubectl apply -f -
 
-# 5. 檢查 Pod、Sticky Ingress 與自訂指標 HPA 狀態
+# 5. Inspect Pods, Sticky Ingress, and Custom-Metrics HPA
 kubectl get pods,ingress,hpa -n omnifuse-prod
 ```
 
-### 2. 關鍵部署配置亮點
-
-- **會話黏著路由（Consistent Hash Sticky Ingress）**：依 `$http_x_omnifuse_session` 進行一致性雜湊，搭配 `scaleDown.stabilizationWindowSeconds: 300` 避免縮容雜湊環震盪打斷 L0/L1 前綴快取。
-- **GPU Shadow Pod 防 OOM 護欄**：`omnifuse-shadow-pod` 預設開啟 `--enable-prefix-caching`、`--enable-chunked-prefill`、`--kv-cache-dtype fp8` 與 `--max-num-seqs 4`，並以 `vllm:gpu_cache_usage_perc`（75%）驅動 GPU HPA。
-- **預設拒絕網路隔離（Zero-Trust NetworkPolicy）**：僅允許 `omnifuse-router` 存取本區 Redis 與 Shadow GPU Pod，阻斷跨租戶橫向移動。
+Key cloud-native highlights:
+- **Consistent Hash Sticky Ingress**: Routes by `$http_x_omnifuse_session` with `scaleDown.stabilizationWindowSeconds: 300` so scale-in does not thrash L0/L1 prefix caches.
+- **vLLM Shadow Pod OOM Guardrails**: Enables `--enable-prefix-caching`, `--enable-chunked-prefill`, `--kv-cache-dtype fp8`, and `--max-num-seqs 4`, scaled by `vllm:gpu_cache_usage_perc` (75%).
+- **Zero-Trust NetworkPolicy**: Default-deny ingress/egress limiting Redis and Shadow Pod access strictly to `omnifuse-router`.
 
 ---
 
-## 專案目錄與技術文件
+## Repository Layout & Technical Docs
 
 ```text
 OmniFuse/
-├── src/                    # 零相依核心引擎（Fusion、Prefix Cache、MCP Sandbox、Safetensors）
-├── public/                 # 繁體中文雙模型融合 Web Studio
-├── benchmark/              # 前綴快取與多租戶 DRR 壓測腳本
-├── deploy/                 # Kubernetes 部署清單、自訂指標 HPA 與 Grafana 儀表板 JSON
-├── docs/                   # 公開前資安稽核、上線手冊與 12 份深度架構報告（docs/reports/）
-├── python_engine/          # 7B–70B PyTorch/CUDA 實體權重合併引擎
-├── scripts/                # 自動化金鑰與個資掃描閘門（security-audit.mjs）
-├── Dockerfile              # 非 root node:22-alpine 最小化容器
-└── .github/workflows/      # GitHub Actions CI（Node 20/22 + 壓測 + 資安掃描 + Docker 驗證）
+├── src/                    # Zero-dependency core runtime (Fusion, Prefix Cache, MCP Sandbox, Safetensors)
+├── public/                 # Multilingual Web Studio UI (EN / 繁中 / 简中 / 日本語 / 한국어)
+├── benchmark/              # Reproducible prefix-cache & multi-tenant DRR benchmarks
+├── deploy/                 # Kubernetes manifests, custom-metrics HPA & Grafana dashboard JSON
+├── docs/                   # Security audit, launch playbook, v3.3 roadmap & 12 architecture deep-dives
+├── python_engine/          # Optional 7B–70B PyTorch/CUDA binary weight merger
+├── scripts/                # Automated strict secret & PII gate (security-audit.mjs)
+├── Dockerfile              # Non-root node:22-alpine minimal container
+└── .github/workflows/      # CI (Node 20/22 + Benchmarks + Security + Docker) & Tag Release pipeline
 ```
 
-延伸閱讀：
-- [公開開源前安全檢查與稽核報告](./docs/PUBLIC_RELEASE_SECURITY_AUDIT.md)
-- [Private 轉 Public 正式開源操作手冊](./docs/PUBLIC_LAUNCH_PLAYBOOK.md)
-- [Kubernetes 部署與 DRR 公平排程分析](./docs/reports/omnifuse_v3_2_k8s_and_drr_analysis.md)
-- [跨雲多區域延遲最佳化與自訂指標 HPA](./docs/reports/omnifuse_v3_2_multiregion_and_custom_hpa.md)
-- [Grafana 監控與跨雲高抖動三層熔斷](./docs/reports/omnifuse_v3_2_grafana_and_crosscloud_failover.md)
+Further reading:
+- [Pre-Public Security Audit Report](./docs/PUBLIC_RELEASE_SECURITY_AUDIT.md)
+- [v3.3 Roadmap, Speaker Script & Launch Kit](./docs/V3_3_ROADMAP_AND_LAUNCH_KIT.md)
+- [Kubernetes Deployment & Weighted DRR Analysis](./docs/reports/omnifuse_v3_2_k8s_and_drr_analysis.md)
+- [Multi-Region Latency Optimization & Custom HPA](./docs/reports/omnifuse_v3_2_multiregion_and_custom_hpa.md)
+- [Grafana Observability & Cross-Cloud 3-Layer Circuit Breaker](./docs/reports/omnifuse_v3_2_grafana_and_crosscloud_failover.md)
 
 ---
 
-## 貢獻、安全與授權
+## Contributing, Security & License
 
-- 歡迎透過 Pull Request 參與開發，請先閱讀 [CONTRIBUTING.md](./CONTRIBUTING.md)。
-- 漏洞私密回報與安全邊界說明請見 [SECURITY.md](./SECURITY.md)。
-- 本專案採用 [Apache License 2.0](./LICENSE) 開源授權。
+- Pull requests and issues are welcome—please read [CONTRIBUTING.md](./CONTRIBUTING.md).
+- For security boundaries and private vulnerability reporting, see [SECURITY.md](./SECURITY.md).
+- Licensed under the [Apache License 2.0](./LICENSE).

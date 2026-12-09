@@ -18,43 +18,43 @@
         </div>
         <div class="cc-brand-text">
           <div class="cc-brand-name">OmniFuse</div>
-          <div class="cc-brand-sub">雙模型無損融合工作台</div>
+          <div class="cc-brand-sub" data-i18n="brandSub">雙模型無損融合工作台</div>
         </div>
       </div>
 
       <button id="btn-new-session" class="cc-new-btn">
-        <span>+</span> 開啟新對話
+        <span>+</span> <span data-i18n="newSession">開啟新對話</span>
       </button>
 
       <!-- 僅保留核心兩大視圖：主融合工作台 & MCP 中心 -->
       <nav class="cc-nav" aria-label="主導覽">
         <button class="cc-nav-item active" data-view="chat">
-          <span class="cc-nav-dot"></span> 雙模型融合對話
+          <span class="cc-nav-dot"></span> <span data-i18n="navChat">雙模型融合對話</span>
         </button>
         <button class="cc-nav-item" data-view="mcp">
-          <span class="cc-nav-dot"></span> MCP 伺服器與工作區
+          <span class="cc-nav-dot"></span> <span data-i18n="navMcp">MCP 伺服器與工作區</span>
         </button>
         <button id="btn-open-instructions" class="cc-nav-item" type="button">
-          <span class="cc-nav-dot"></span> 專案指令（類似 CLAUDE.md）
+          <span class="cc-nav-dot"></span> <span data-i18n="navInstructions">專案指令（類似 CLAUDE.md）</span>
         </button>
       </nav>
 
       <!-- 多會話歷史紀錄（Claude / Gemini / Codex 標配） -->
       <div class="cc-section-row">
-        <span class="cc-section-label">歷史對話</span>
-        <button id="btn-export-md" class="cc-link-btn" title="將目前對話匯出為 Markdown 檔案">匯出 .md</button>
+        <span class="cc-section-label" data-i18n="historyLabel">歷史對話</span>
+        <button id="btn-export-md" class="cc-link-btn" data-i18n="exportMd" title="Export Markdown">匯出 .md</button>
       </div>
       <div id="session-list" class="cc-session-list">
-        <div class="cc-muted-sm">尚無歷史對話</div>
+        <div class="cc-muted-sm" data-i18n="noSessions">尚無歷史對話</div>
       </div>
 
       <!-- 我的模型庫 -->
       <div class="cc-section-row" style="margin-top:10px;">
-        <span class="cc-section-label">我的模型庫</span>
-        <button id="btn-open-import" class="cc-link-btn">+ 匯入模型</button>
+        <span class="cc-section-label" data-i18n="modelsLabel">我的模型庫</span>
+        <button id="btn-open-import" class="cc-link-btn" data-i18n="importModelBtn">+ 匯入模型</button>
       </div>
       <div id="model-list" class="cc-fleet-list">
-        <div class="cc-muted-sm">載入模型庫中...</div>
+        <div class="cc-muted-sm" data-i18n="loadingModels">載入模型庫中...</div>
       </div>
 
       <div class="cc-sidebar-foot">
@@ -71,19 +71,28 @@
       <section id="view-chat" class="cc-view active">
         <header class="cc-topbar">
           <div class="cc-topbar-left">
-            <span id="current-session-title" class="cc-session-title">雙模型無損融合對話</span>
+            <span id="current-session-title" class="cc-session-title" data-i18n="sessionTitle">雙模型無損融合對話</span>
             <span class="cc-divider">/</span>
-            <span id="topology-badge" class="cc-topo-badge">本機 × 雲端混合平行</span>
+            <span id="topology-badge" class="cc-topo-badge" data-i18n="topologyDefault">本機 × 雲端混合平行</span>
           </div>
           <div class="cc-topbar-right">
             <div class="cc-mode-pills" role="group" aria-label="工作模式">
-              <button class="cc-mode-btn active" data-mode="code" type="button">編程開發</button>
-              <button class="cc-mode-btn" data-mode="research" type="button">深度研究</button>
-              <button class="cc-mode-btn" data-mode="general" type="button">通用助手</button>
+              <button class="cc-mode-btn active" data-mode="code" type="button" data-i18n="modeCode">編程開發</button>
+              <button class="cc-mode-btn" data-mode="research" type="button" data-i18n="modeResearch">深度研究</button>
+              <button class="cc-mode-btn" data-mode="general" type="button" data-i18n="modeGeneral">通用助手</button>
             </div>
-            <button id="btn-hybrid-preset" class="cc-ghost-btn" type="button" title="一鍵配對 1 個本機模型＋1 個雲端模型">
+            <button id="btn-hybrid-preset" class="cc-ghost-btn" type="button" data-i18n="hybridPreset" title="Local + Cloud">
               本機＋雲端
             </button>
+            <div class="cc-inline-select" title="Language / 語言 / 言語 / 언어">
+              <select class="lang-switcher-select" aria-label="Language">
+                <option value="en">English</option>
+                <option value="zh-TW">繁體中文</option>
+                <option value="zh-CN">简体中文</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+              </select>
+            </div>
           </div>
         </header>
 
@@ -94,36 +103,36 @@
                 <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" fill="currentColor"/>
               </svg>
             </div>
-            <h2 class="cc-welcome-heading">今天想一起完成什麼任務？</h2>
-            <p class="cc-welcome-sub">
+            <h2 class="cc-welcome-heading" data-i18n="welcomeHeading">今天想一起完成什麼任務？</h2>
+            <p class="cc-welcome-sub" data-i18n="welcomeSub">
               採用「強者錨定＋增量補強＋單調保底熔斷」雙模型融合引擎：結合兩組模型各自強項，確保最終得分嚴格高於或等於單一最強模型，絕不流失分數。
             </p>
 
             <div class="cc-term-card">
               <div class="cc-term-head">
-                <span class="cc-accent-text">✳ OmniFuse v3.0 無損融合引擎</span>
-                <span class="cc-muted">支援 Claude · OpenAI/Codex · Gemini · DeepSeek · Ollama</span>
+                <span class="cc-accent-text" data-i18n="termHead">✳ OmniFuse v3.2 帕累托無損融合引擎</span>
+                <span class="cc-muted" data-i18n="termProviders">支援 Claude · OpenAI/Codex · Gemini · DeepSeek · Ollama · vLLM</span>
               </div>
               <div class="cc-term-grid">
-                <div><span class="cc-muted">核心保證</span> <strong>Score(融合) ≥ max(模型 A, 模型 B)</strong></div>
-                <div><span class="cc-muted">三大能力</span> <strong>工具使用 · 深度思考 · MCP 沙箱</strong></div>
-                <div><span class="cc-muted">快捷指令</span> <code>/本機雲端</code> <code>/mcp</code> <code>/指令</code> <code>/清除</code></div>
-                <div><span class="cc-muted">本機拓撲</span> <strong id="welcome-topology">本機 × 雲端混合平行</strong></div>
+                <div><span class="cc-muted" data-i18n="termGuaranteeLabel">核心保證</span> <strong>Score(Fused) ≥ max(Model A, Model B)</strong></div>
+                <div><span class="cc-muted" data-i18n="termCapabilitiesLabel">三大能力</span> <strong data-i18n="termCapabilitiesVal">工具使用 · 深度思考 · MCP 沙箱</strong></div>
+                <div><span class="cc-muted" data-i18n="termShortcutsLabel">快捷指令</span> <code>/hybrid</code> <code>/mcp</code> <code>/instructions</code> <code>/clear</code></div>
+                <div><span class="cc-muted" data-i18n="termTopologyLabel">本機拓撲</span> <strong id="welcome-topology" data-i18n="topologyDefault">本機 × 雲端混合平行</strong></div>
               </div>
             </div>
 
             <div class="cc-starter-grid">
-              <button class="cc-starter" type="button" data-prompt="請透過雙模型無損融合設計一個效能測試腳本，寫入工作區並實際執行腳本，再讀取報表檔案並比較兩個模型的得分增益。">
-                <span class="cc-starter-title">雙模型無損融合＋寫檔執行腳本</span>
-                <span class="cc-starter-desc">實測強者錨定融合、MCP 寫檔／實跑／讀檔與五維度得分增益</span>
+              <button class="cc-starter" type="button" data-i18n-prompt="starter1Prompt" data-prompt="請透過雙模型無損融合設計一個效能測試腳本，寫入工作區並實際執行腳本，再讀取報表檔案並比較兩個模型的得分增益。">
+                <span class="cc-starter-title" data-i18n="starter1Title">雙模型無損融合＋寫檔執行腳本</span>
+                <span class="cc-starter-desc" data-i18n="starter1Desc">實測強者錨定融合、MCP 寫檔／實跑／讀檔與五維度得分增益</span>
               </button>
-              <button class="cc-starter" type="button" data-prompt="請用深度思考分析高併發分散式佇列最常見的 5 種資料遺失邊界情境，提供可直接落地的 TypeScript / Node.js 程式碼解法。">
-                <span class="cc-starter-title">深度思考＋架構與程式碼融合</span>
-                <span class="cc-starter-desc">啟動深度思考與交叉審核，保留最高分細節並吸收另一模型補強</span>
+              <button class="cc-starter" type="button" data-i18n-prompt="starter2Prompt" data-prompt="請用深度思考分析高併發分散式佇列最常見的 5 種資料遺失邊界情境，提供可直接落地的 TypeScript / Node.js 程式碼解法。">
+                <span class="cc-starter-title" data-i18n="starter2Title">深度思考＋架構與程式碼融合</span>
+                <span class="cc-starter-desc" data-i18n="starter2Desc">啟動深度思考與交叉審核，保留最高分細節並吸收另一模型補強</span>
               </button>
-              <button class="cc-starter" type="button" data-prompt="掃描目前工作區所有檔案並搜尋關鍵字「OmniFuse」，將整理後的結構摘要寫入 workspace_summary.md。">
-                <span class="cc-starter-title">掃描與搜尋工作區並產出摘要</span>
-                <span class="cc-starter-desc">實測 list_files、search_files 與 write_file 工具鏈</span>
+              <button class="cc-starter" type="button" data-i18n-prompt="starter3Prompt" data-prompt="掃描目前工作區所有檔案並搜尋關鍵字「OmniFuse」，將整理後的結構摘要寫入 workspace_summary.md。">
+                <span class="cc-starter-title" data-i18n="starter3Title">掃描與搜尋工作區並產出摘要</span>
+                <span class="cc-starter-desc" data-i18n="starter3Desc">實測 list_files、search_files 與 write_file 工具鏈</span>
               </button>
             </div>
           </div>
@@ -135,16 +144,16 @@
             <!-- 已附加檔案／圖片膠囊列 -->
             <div id="attachment-bar" class="cc-attach-bar hidden"></div>
 
-            <textarea id="chat-input" rows="2" placeholder="輸入問題、貼上程式碼、拖放檔案／圖片，或輸入 /本機雲端、/mcp、/清除 ..."></textarea>
+            <textarea id="chat-input" rows="2" data-i18n-placeholder="inputPlaceholder" placeholder="輸入問題、貼上程式碼、拖放檔案／圖片，或輸入 /本機雲端、/mcp、/清除 ..."></textarea>
 
             <div class="cc-composer-bar">
               <div class="cc-composer-controls">
                 <!-- 附加本機檔案/圖片 & 引用工作區檔案 -->
                 <input id="file-attach-input" type="file" multiple class="hidden" />
-                <button id="btn-attach-file" type="button" class="cc-pill-btn" title="附加文字檔、程式碼或圖片至上下文">
+                <button id="btn-attach-file" type="button" class="cc-pill-btn" data-i18n="attachFile" title="Attach file">
                   ＋ 附加檔案
                 </button>
-                <button id="btn-ref-workspace" type="button" class="cc-pill-btn" title="引用工作區內現有檔案作為上下文">
+                <button id="btn-ref-workspace" type="button" class="cc-pill-btn" data-i18n="refWorkspace" title="Workspace file">
                   @工作區檔案
                 </button>
 
@@ -162,10 +171,10 @@
                 <!-- 融合策略 -->
                 <div class="cc-inline-select" title="雙模型融合策略">
                   <select id="select-strategy">
-                    <option value="best_of_both" selected>無損增益融合（最強保底）</option>
-                    <option value="debate_synthesize">雙模型平行辯論＋互審</option>
-                    <option value="specialist_decompose">專長雙軌拆解協作</option>
-                    <option value="speculative_cascade">快慢雙軌接力強化</option>
+                    <option value="best_of_both" selected data-i18n="stratBest">無損增益融合（最強保底）</option>
+                    <option value="debate_synthesize" data-i18n="stratDebate">雙模型平行辯論＋互審</option>
+                    <option value="specialist_decompose" data-i18n="stratSpecialist">專長雙軌拆解協作</option>
+                    <option value="speculative_cascade" data-i18n="stratCascade">快慢雙軌接力強化</option>
                   </select>
                 </div>
               </div>
@@ -174,14 +183,14 @@
               <div class="cc-composer-right">
                 <div class="cc-inline-select" title="深度思考等級">
                   <select id="select-thinking">
-                    <option value="deep" selected>深度思考</option>
-                    <option value="standard">標準思考</option>
-                    <option value="off">關閉思考</option>
+                    <option value="deep" selected data-i18n="thinkDeep">深度思考</option>
+                    <option value="standard" data-i18n="thinkStd">標準思考</option>
+                    <option value="off" data-i18n="thinkOff">關閉思考</option>
                   </select>
                 </div>
                 <label class="cc-tool-toggle" title="開啟／關閉檔案讀寫與腳本執行工具">
                   <input id="toggle-tools" type="checkbox" checked />
-                  <span>工具使用</span>
+                  <span data-i18n="toggleTools">工具使用</span>
                 </label>
                 <label class="cc-tool-toggle" title="開啟／關閉 MCP 協定工具橋接">
                   <input id="toggle-mcp" type="checkbox" checked />
@@ -202,12 +211,21 @@
       <section id="view-mcp" class="cc-view">
         <header class="cc-topbar">
           <div class="cc-topbar-left">
-            <span class="cc-session-title">MCP 伺服器與工作區沙箱</span>
+            <span class="cc-session-title" data-i18n="mcpTitle">MCP 伺服器與工作區沙箱</span>
             <span class="cc-divider">/</span>
             <span class="cc-mono-xs cc-muted">標準 JSON-RPC 2.0 · /mcp</span>
           </div>
           <div class="cc-topbar-right">
-            <button id="btn-refresh-mcp" class="cc-ghost-btn" type="button">重新整理</button>
+            <button id="btn-refresh-mcp" class="cc-ghost-btn" type="button" data-i18n="refreshBtn">重新整理</button>
+            <div class="cc-inline-select" title="Language / 語言 / 言語 / 언어">
+              <select class="lang-switcher-select" aria-label="Language">
+                <option value="en">English</option>
+                <option value="zh-TW">繁體中文</option>
+                <option value="zh-CN">简体中文</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+              </select>
+            </div>
           </div>
         </header>
 
@@ -215,11 +233,11 @@
           <div class="cc-page-inner">
             <div class="cc-two-col">
               <div class="cc-panel">
-                <div class="cc-panel-title">1. 內建 MCP 沙箱權限設定</div>
+                <div class="cc-panel-title" data-i18n="mcpPanel1">1. 內建 MCP 沙箱權限設定</div>
                 <div class="cc-kv">
-                  <div><span class="cc-muted">本機 MCP JSON-RPC 端點</span><br/><code>http://127.0.0.1:4180/mcp</code></div>
-                  <div><span class="cc-muted">授權工作區目錄</span><br/><code id="mcp-workspace-dir">載入中...</code></div>
-                  <div><span class="cc-muted">內建工具（6 項）</span><br/><code>list_files</code> <code>read_file</code> <code>search_files</code> <code>write_file</code> <code>edit_file</code> <code>run_script</code></div>
+                  <div><span class="cc-muted" data-i18n="mcpEndpointLabel">本機 MCP JSON-RPC 端點</span><br/><code>http://127.0.0.1:4180/mcp</code></div>
+                  <div><span class="cc-muted" data-i18n="mcpDirLabel">授權工作區目錄</span><br/><code id="mcp-workspace-dir">Loading...</code></div>
+                  <div><span class="cc-muted" data-i18n="mcpToolsLabel">內建工具（6 項）</span><br/><code>list_files</code> <code>read_file</code> <code>search_files</code> <code>write_file</code> <code>edit_file</code> <code>run_script</code></div>
                 </div>
 
                 <div class="cc-check-stack">
@@ -238,23 +256,23 @@
                 </div>
 
                 <div>
-                  <button id="btn-save-perms" class="cc-primary-btn" type="button">儲存權限設定</button>
+                  <button id="btn-save-perms" class="cc-primary-btn" type="button" data-i18n="savePerms">儲存權限設定</button>
                 </div>
 
-                <div class="cc-panel-title" style="margin-top:10px;">2. 外接外部 MCP 伺服器（HTTP JSON-RPC）</div>
+                <div class="cc-panel-title" style="margin-top:10px;" data-i18n="mcpPanel2">2. 外接外部 MCP 伺服器（HTTP JSON-RPC）</div>
                 <form id="mcp-server-form" class="cc-form-stack">
                   <div class="cc-form-grid">
                     <label class="cc-field">
-                      <span>伺服器名稱</span>
+                      <span data-i18n="mcpSrvName">伺服器名稱</span>
                       <input id="mcp-srv-name" type="text" required placeholder="例如：本機資料庫 MCP" />
                     </label>
                     <label class="cc-field">
-                      <span>MCP 端點 URL</span>
+                      <span data-i18n="mcpSrvUrl">MCP 端點 URL</span>
                       <input id="mcp-srv-url" type="text" required placeholder="http://127.0.0.1:3001/mcp" />
                     </label>
                   </div>
                   <div class="cc-btn-row">
-                    <button type="submit" class="cc-ghost-btn">+ 新增並探測外部 MCP 伺服器</button>
+                    <button type="submit" class="cc-ghost-btn" data-i18n="addMcpBtn">+ 新增並探測外部 MCP 伺服器</button>
                   </div>
                 </form>
                 <div id="external-mcp-list" class="cc-file-list">
@@ -263,15 +281,15 @@
               </div>
 
               <div class="cc-panel">
-                <div class="cc-panel-title">3. 工作區檔案總管（點擊預覽內容）</div>
+                <div class="cc-panel-title" data-i18n="mcpPanel3">3. 工作區檔案總管（點擊預覽內容）</div>
                 <div id="workspace-files-list" class="cc-file-list">
                   <div class="cc-muted-sm">目前工作區為空。</div>
                 </div>
 
-                <div class="cc-panel-title" style="margin-top:8px;">4. 檔案即時預覽</div>
+                <div class="cc-panel-title" style="margin-top:8px;" data-i18n="mcpPanel4">4. 檔案即時預覽</div>
                 <pre id="workspace-file-preview" class="cc-code-block cc-preview">點擊上方任一檔案以檢視內容。</pre>
 
-                <div class="cc-panel-title" style="margin-top:8px;">5. 工具執行稽核紀錄</div>
+                <div class="cc-panel-title" style="margin-top:8px;" data-i18n="mcpPanel5">5. 工具執行稽核紀錄</div>
                 <div id="audit-log-box" class="cc-audit-box">
                   <div class="cc-muted-sm">尚無工具執行紀錄。</div>
                 </div>
@@ -287,8 +305,8 @@
   <div id="import-modal" class="cc-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="cc-modal-card">
       <div class="cc-modal-head">
-        <h3 id="modal-title">匯入你的 AI 模型</h3>
-        <button id="btn-close-modal" class="cc-ghost-btn" type="button">關閉</button>
+        <h3 id="modal-title" data-i18n="modalImportTitle">匯入你的 AI 模型</h3>
+        <button id="btn-close-modal" class="cc-ghost-btn" type="button" data-i18n="closeBtn">關閉</button>
       </div>
       <form id="import-form" class="cc-form-stack">
         <label class="cc-field">
@@ -355,8 +373,8 @@
 
         <div id="import-error" class="cc-error hidden"></div>
         <div class="cc-btn-row end">
-          <button type="button" id="btn-cancel-modal" class="cc-ghost-btn">取消</button>
-          <button type="submit" class="cc-primary-btn">確認匯入模型</button>
+          <button type="button" id="btn-cancel-modal" class="cc-ghost-btn" data-i18n="cancelBtn">取消</button>
+          <button type="submit" class="cc-primary-btn" data-i18n="confirmImportBtn">確認匯入模型</button>
         </div>
       </form>
     </div>
@@ -366,20 +384,21 @@
   <div id="instructions-modal" class="cc-modal hidden" role="dialog" aria-modal="true" aria-labelledby="inst-title">
     <div class="cc-modal-card">
       <div class="cc-modal-head">
-        <h3 id="inst-title">專案全域指令（類似 CLAUDE.md / AGENTS.md）</h3>
-        <button id="btn-close-inst" class="cc-ghost-btn" type="button">關閉</button>
+        <h3 id="inst-title" data-i18n="modalInstTitle">專案全域指令（類似 CLAUDE.md / AGENTS.md）</h3>
+        <button id="btn-close-inst" class="cc-ghost-btn" type="button" data-i18n="closeBtn">關閉</button>
       </div>
       <form id="instructions-form" class="cc-form-stack">
-        <p class="cc-muted-sm">此處設定的規則會自動注入每一次雙模型推論與融合，統一你的語言偏好、程式碼規範與回答風格。</p>
+        <p class="cc-muted-sm" data-i18n="modalInstDesc">此處設定的規則會自動注入每一次雙模型推論與融合，統一你的語言偏好、程式碼規範與回答風格。</p>
         <textarea id="inst-textarea" rows="8" class="cc-textarea-box"></textarea>
         <div class="cc-btn-row end">
-          <button type="button" id="btn-cancel-inst" class="cc-ghost-btn">取消</button>
-          <button type="submit" class="cc-primary-btn">儲存專案指令</button>
+          <button type="button" id="btn-cancel-inst" class="cc-ghost-btn" data-i18n="cancelBtn">取消</button>
+          <button type="submit" class="cc-primary-btn" data-i18n="saveInstBtn">儲存專案指令</button>
         </div>
       </form>
     </div>
   </div>
 
+  <script src="/i18n.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

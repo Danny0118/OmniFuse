@@ -28,6 +28,14 @@
     "vllm",
     "ollama"
   ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Danny0118/OmniFuse.git"
+  },
+  "homepage": "https://github.com/Danny0118/OmniFuse#readme",
+  "bugs": {
+    "url": "https://github.com/Danny0118/OmniFuse/issues"
+  },
   "license": "Apache-2.0",
   "engines": {
     "node": ">=20.0.0"
