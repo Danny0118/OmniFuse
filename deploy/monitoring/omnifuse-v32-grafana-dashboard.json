@@ -1,0 +1,341 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "description": "OmniFuse v3.2 Prometheus Datasource",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "OmniFuse v3.2 生產監控儀表板：L0/L1 前綴快取命中、DRR 公平排程延遲、跨雲熔斷狀態、Shadow GPU 顯存與區域黏著容災",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["omnifuse", "v3.2", "llm-gateway", "vllm", "drr"],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": { "text": "Prometheus", "value": "Prometheus" }
+      },
+      {
+        "name": "namespace",
+        "label": "Namespace",
+        "type": "constant",
+        "query": "omnifuse-prod",
+        "current": { "text": "omnifuse-prod", "value": "omnifuse-prod" }
+      },
+      {
+        "name": "region",
+        "label": "Region",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "query": "label_values(omnifuse_active_dual_sessions{namespace=\"$namespace\"}, region)",
+        "includeAll": true,
+        "multi": true,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "browser",
+  "title": "OmniFuse v3.2 — Production Gateway, DRR & Cross-Cloud Failover",
+  "uid": "omnifuse-v32-prod-obs",
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "1. 核心 SLO 與成本保護總覽",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "L0/L1 前綴快取命中率",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.65 },
+              { "color": "green", "value": 0.80 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(omnifuse_prefix_cache_hits_total{namespace=\"$namespace\",region=~\"$region\"}[5m])) / clamp_min(sum(rate(omnifuse_prefix_cache_hits_total{namespace=\"$namespace\",region=~\"$region\"}[5m])) + sum(rate(omnifuse_prefix_cache_misses_total{namespace=\"$namespace\",region=~\"$region\"}[5m])), 1)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "DRR 冷寫入 P95 排隊延遲",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1500 },
+              { "color": "red", "value": 2500 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(omnifuse_drr_queue_wait_ms_bucket{namespace=\"$namespace\",region=~\"$region\"}[2m])))"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "里程碑軟截止降級比例",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 0.05 },
+              { "color": "red", "value": 0.15 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(omnifuse_milestone_degraded_total{namespace=\"$namespace\",region=~\"$region\"}[5m])) / clamp_min(sum(rate(omnifuse_milestone_runs_total{namespace=\"$namespace\",region=~\"$region\"}[5m])), 1)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "活躍雙軌會話數",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 300 },
+              { "color": "red", "value": 500 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(omnifuse_active_dual_sessions{namespace=\"$namespace\",region=~\"$region\"})"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "2. 跨雲延遲抖動、429 重試預算與斷路器狀態",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 },
+      "collapsed": false
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "跨雲供應商上游延遲（P50 / P95 / P99）",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 7 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{provider}} P50",
+          "expr": "histogram_quantile(0.50, sum by (le, provider) (rate(omnifuse_upstream_latency_ms_bucket{namespace=\"$namespace\",region=~\"$region\"}[2m])))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "{{provider}} P95",
+          "expr": "histogram_quantile(0.95, sum by (le, provider) (rate(omnifuse_upstream_latency_ms_bucket{namespace=\"$namespace\",region=~\"$region\"}[2m])))"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "{{provider}} P99",
+          "expr": "histogram_quantile(0.99, sum by (le, provider) (rate(omnifuse_upstream_latency_ms_bucket{namespace=\"$namespace\",region=~\"$region\"}[2m])))"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "重試預算佔比（15% 紅線）與斷路器狀態（0=閉合 1=半開 2=斷開）",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 7 },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "lineWidth": 2, "fillOpacity": 12 },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 0.15 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Retry Budget Ratio ({{provider}})",
+          "expr": "sum by (provider) (rate(omnifuse_upstream_retries_total{namespace=\"$namespace\",region=~\"$region\"}[1m])) / clamp_min(sum by (provider) (rate(omnifuse_upstream_requests_total{namespace=\"$namespace\",region=~\"$region\"}[1m])), 1)"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Circuit State ({{provider}})",
+          "expr": "max by (provider) (omnifuse_circuit_breaker_state{namespace=\"$namespace\",region=~\"$region\"})"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "3. 多租戶 DRR 公平排程與冷寫入吞吐",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 15 },
+      "collapsed": false
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "各租戶冷寫入 Token 吞吐（ITPM）與逾時降級次數",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 15 } }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Cold-Write ITPM ({{tenant_id}})",
+          "expr": "sum by (tenant_id) (rate(omnifuse_cold_write_tokens_total{namespace=\"$namespace\",region=~\"$region\"}[1m])) * 60"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "DRR Shed/min ({{tenant_id}})",
+          "expr": "sum by (tenant_id) (rate(omnifuse_drr_shed_total{namespace=\"$namespace\",region=~\"$region\"}[1m])) * 60"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "各租戶 DRR P95 排隊延遲對比（防吵雜鄰居監測）",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "fieldConfig": {
+        "defaults": { "unit": "ms", "custom": { "lineWidth": 2, "fillOpacity": 8 } }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{tenant_id}} P95 Wait",
+          "expr": "histogram_quantile(0.95, sum by (le, tenant_id) (rate(omnifuse_drr_queue_wait_ms_bucket{namespace=\"$namespace\",region=~\"$region\"}[2m])))"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "4. Shadow GPU Pod（vLLM）顯存與跨區黏著容災",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 },
+      "collapsed": false
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "vLLM Shadow Pod KV-Cache 顯存水位（75% HPA / 85% 告警）與排隊請求",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 25 },
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "lineWidth": 2 } }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "KV-Cache Usage ({{pod}})",
+          "expr": "vllm:gpu_cache_usage_perc{namespace=\"$namespace\"}"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Waiting Requests ({{pod}})",
+          "expr": "vllm:num_requests_waiting{namespace=\"$namespace\"}"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "跨區單向黏著容災遷移（Sticky Drain Failover Events）",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 25 },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "drawStyle": "bars", "fillOpacity": 65 } }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{from_region}} -> {{to_region}} ({{reason}})",
+          "expr": "sum by (from_region, to_region, reason) (increase(omnifuse_regional_sticky_failover_total{namespace=\"$namespace\"}[5m]))"
+        }
+      ]
+    }
+  ]
+}

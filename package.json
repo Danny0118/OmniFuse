@@ -1,0 +1,35 @@
+{
+  "name": "omnifuse",
+  "version": "3.2.0",
+  "description": "Open-source Pareto Non-Degrading Dual-Model Fusion AI Agent with L0/L1/L2 Prefix Caching, Dual-Track Shadow History, MCP Sandbox, and Binary Weight Merging.",
+  "type": "module",
+  "main": "src/server.mjs",
+  "bin": {
+    "omnifuse": "./src/cli.mjs"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "cli": "node src/cli.mjs",
+    "test": "node test/agent.test.mjs",
+    "bench:prefix": "node benchmark/v31_vs_v32_benchmark.mjs",
+    "bench:drr": "node benchmark/drr_multitenant_benchmark.mjs",
+    "security:scan": "node scripts/security-audit.mjs . --strict"
+  },
+  "keywords": [
+    "ai-agent",
+    "model-fusion",
+    "dual-model",
+    "prompt-caching",
+    "mcp",
+    "safetensors",
+    "ties-merging",
+    "slerp",
+    "llm-router",
+    "vllm",
+    "ollama"
+  ],
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

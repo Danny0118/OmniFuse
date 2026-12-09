@@ -1,0 +1,56 @@
+name: OmniFuse Automated Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-release:
+    name: Verify, Package & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run strict security & PII gate
+        run: node scripts/security-audit.mjs . --strict
+
+      - name: Run E2E & MCP sandbox tests
+        run: npm test
+
+      - name: Run prefix-cache & DRR benchmarks
+        run: |
+          node benchmark/v31_vs_v32_benchmark.mjs > /dev/null
+          node benchmark/drr_multitenant_benchmark.mjs > /dev/null
+
+      - name: Build Docker image smoke check
+        run: docker build -t "omnifuse:${GITHUB_REF_NAME}" .
+
+      - name: Create release archive & SHA-256 checksum
+        run: |
+          mkdir -p dist
+          git archive --format=tar.gz --prefix="omnifuse-${GITHUB_REF_NAME}/" -o "dist/omnifuse-${GITHUB_REF_NAME}.tar.gz" HEAD
+          (cd dist && sha256sum "omnifuse-${GITHUB_REF_NAME}.tar.gz" > "omnifuse-${GITHUB_REF_NAME}.sha256")
+          cat "dist/omnifuse-${GITHUB_REF_NAME}.sha256"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "dist/omnifuse-${GITHUB_REF_NAME}.tar.gz" \
+            "dist/omnifuse-${GITHUB_REF_NAME}.sha256" \
+            --title "OmniFuse ${GITHUB_REF_NAME}" \
+            --generate-notes

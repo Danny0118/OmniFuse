@@ -1,0 +1,72 @@
+name: OmniFuse CI & Security Gate
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-security:
+    name: Test, Benchmark & Security Scan (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run strict secret & PII security audit
+        run: node scripts/security-audit.mjs . --strict
+
+      - name: Run E2E unit & MCP sandbox tests
+        run: npm test
+
+      - name: Run Prefix Cache & Dual-Track benchmark
+        run: node benchmark/v31_vs_v32_benchmark.mjs
+
+      - name: Run Multi-Tenant DRR fair scheduler benchmark
+        run: node benchmark/drr_multitenant_benchmark.mjs
+
+      - name: Validate Grafana dashboard JSON & Kubernetes manifests
+        run: |
+          node -e "const fs=require('fs'); const d=JSON.parse(fs.readFileSync('deploy/monitoring/omnifuse-v32-grafana-dashboard.json','utf8')); if(!d.uid || !Array.isArray(d.panels)) process.exit(1); console.log('Grafana dashboard valid:', d.uid);"
+          node -e "const fs=require('fs'); for (const f of ['deploy/k8s/omnifuse-v32-manifests.yaml','deploy/k8s/omnifuse-v32-autoscaling-metrics.yaml']) { const t=fs.readFileSync(f,'utf8'); if(!t.includes('apiVersion:')) process.exit(1); console.log('Manifest present:', f); }"
+
+  docker-build:
+    name: Verify Container Image & Healthcheck
+    runs-on: ubuntu-latest
+    needs: test-and-security
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t omnifuse:ci .
+
+      - name: Smoke-test container /api/health endpoint
+        run: |
+          docker run -d --name omnifuse-smoke -p 4180:4180 omnifuse:ci
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:4180/api/health; then
+              echo ""
+              docker rm -f omnifuse-smoke
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs omnifuse-smoke
+          docker rm -f omnifuse-smoke
+          exit 1

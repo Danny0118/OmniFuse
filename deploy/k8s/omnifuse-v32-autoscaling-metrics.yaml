@@ -1,0 +1,244 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: omnifuse-v32-metrics
+  namespace: omnifuse-prod
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - omnifuse-router
+          - omnifuse-shadow-pod
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 10s
+      scrapeTimeout: 5s
+    - port: openai-api
+      path: /metrics
+      interval: 10s
+      scrapeTimeout: 5s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: omnifuse-v32-slo-rules
+  namespace: omnifuse-prod
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: omnifuse.recording.rules
+      interval: 15s
+      rules:
+        - record: omnifuse:drr_queue_wait_p95_ms
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le, namespace, pod) (
+                rate(omnifuse_drr_queue_wait_ms_bucket[2m])
+              )
+            )
+        - record: omnifuse:prefix_cache_hit_ratio
+          expr: |
+            sum(rate(omnifuse_prefix_cache_hits_total[5m]))
+            /
+            clamp_min(sum(rate(omnifuse_prefix_cache_hits_total[5m])) + sum(rate(omnifuse_prefix_cache_misses_total[5m])), 1)
+        - record: omnifuse:soft_deadline_degrade_ratio
+          expr: |
+            sum(rate(omnifuse_milestone_degraded_total[5m]))
+            /
+            clamp_min(sum(rate(omnifuse_milestone_runs_total[5m])), 1)
+    - name: omnifuse.alert.rules
+      rules:
+        - alert: OmniFuseDrrQueueSlaBreach
+          expr: omnifuse:drr_queue_wait_p95_ms > 2500
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "OmniFuse DRR cold-write P95 queue wait exceeded 2.5s"
+            description: "Pod {{ $labels.pod }} P95 DRR wait is {{ $value }}ms; check cold-write ITPM pool and HPA scaling."
+        - alert: OmniFusePrefixCacheCollapse
+          expr: omnifuse:prefix_cache_hit_ratio < 0.65
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "OmniFuse L0/L1 prefix cache hit ratio dropped below 65%"
+            description: "Inspect Sticky Routing hash ring churn, region failover oscillation, or 5m TTL expiry."
+        - alert: OmniFuseShadowVramSaturation
+          expr: avg(vllm:gpu_cache_usage_perc{namespace="omnifuse-prod"}) > 0.85
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Shadow GPU Pod KV-Cache VRAM usage exceeded 85%"
+            description: "Risk of preemption or CPU offload; verify GPU HPA scale-out and max-num-seqs cap."
+        - alert: OmniFuseRetryBudgetExhausted
+          expr: |
+            sum(rate(omnifuse_upstream_retries_total[1m]))
+            /
+            clamp_min(sum(rate(omnifuse_upstream_requests_total[1m])), 1) > 0.14
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Upstream retry ratio approaching 15% circuit breaker ceiling"
+            description: "Upstream provider likely returning 429/529; verify milestone load shedding."
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: omnifuse-prometheus-adapter-rules
+  namespace: monitoring
+data:
+  config.yaml: |
+    rules:
+      - seriesQuery: 'omnifuse_drr_queue_wait_ms_bucket{namespace="omnifuse-prod"}'
+        resources:
+          overrides:
+            namespace: { resource: "namespace" }
+            pod: { resource: "pod" }
+        name:
+          matches: "^omnifuse_drr_queue_wait_ms_bucket$"
+          as: "omnifuse_drr_wait_p95_ms"
+        metricsQuery: |
+          histogram_quantile(0.95, sum by (le, <<.GroupBy>>) (rate(<<.Series>>{<<.LabelMatchers>>}[2m])))
+      - seriesQuery: 'omnifuse_active_dual_sessions{namespace="omnifuse-prod"}'
+        resources:
+          overrides:
+            namespace: { resource: "namespace" }
+            pod: { resource: "pod" }
+        name:
+          matches: "^omnifuse_active_dual_sessions$"
+          as: "omnifuse_active_dual_sessions"
+        metricsQuery: 'avg_over_time(<<.Series>>{<<.LabelMatchers>>}[1m])'
+      - seriesQuery: 'vllm:gpu_cache_usage_perc{namespace="omnifuse-prod"}'
+        resources:
+          overrides:
+            namespace: { resource: "namespace" }
+            pod: { resource: "pod" }
+        name:
+          matches: "^vllm:gpu_cache_usage_perc$"
+          as: "vllm_gpu_cache_usage_ratio"
+        metricsQuery: 'avg_over_time(<<.Series>>{<<.LabelMatchers>>}[1m])'
+      - seriesQuery: 'vllm:num_requests_waiting{namespace="omnifuse-prod"}'
+        resources:
+          overrides:
+            namespace: { resource: "namespace" }
+            pod: { resource: "pod" }
+        name:
+          matches: "^vllm:num_requests_waiting$"
+          as: "vllm_requests_waiting"
+        metricsQuery: 'avg_over_time(<<.Series>>{<<.LabelMatchers>>}[1m])'
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: omnifuse-router-custom-hpa
+  namespace: omnifuse-prod
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: omnifuse-router
+  minReplicas: 3
+  maxReplicas: 16
+  metrics:
+    # Primary: DRR cold-write P95 queue wait (scale out before breaching 3000ms SLA)
+    - type: Pods
+      pods:
+        metric:
+          name: omnifuse_drr_wait_p95_ms
+        target:
+          type: AverageValue
+          averageValue: "1500"
+    # Secondary: active stateful dual-track sessions per router pod
+    - type: Pods
+      pods:
+        metric:
+          name: omnifuse_active_dual_sessions
+        target:
+          type: AverageValue
+          averageValue: "40"
+    # Safety net: CPU utilization for heavy regex/SHA-256 parsing bursts
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 65
+  behavior:
+    scaleUp:
+      # Fast scale-up to absorb cold-write bursts
+      stabilizationWindowSeconds: 30
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+        - type: Pods
+          value: 3
+          periodSeconds: 60
+    scaleDown:
+      # Slow scale-down to prevent consistent-hash ring churn from breaking Sticky Prefix Caches
+      stabilizationWindowSeconds: 300
+      selectPolicy: Min
+      policies:
+        - type: Percent
+          value: 15
+          periodSeconds: 120
+        - type: Pods
+          value: 1
+          periodSeconds: 120
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: omnifuse-shadow-pod-gpu-hpa
+  namespace: omnifuse-prod
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: omnifuse-shadow-pod
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    # Primary: vLLM KV-Cache VRAM saturation (0.75 = 75% VRAM occupancy)
+    - type: Pods
+      pods:
+        metric:
+          name: vllm_gpu_cache_usage_ratio
+        target:
+          type: AverageValue
+          averageValue: "750m"
+    # Secondary: queued requests waiting for a 32K GPU slot
+    - type: Pods
+      pods:
+        metric:
+          name: vllm_requests_waiting
+        target:
+          type: AverageValue
+          averageValue: "2"
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 45
+      selectPolicy: Max
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 90
+    scaleDown:
+      # 10-minute cooldown: 32B model cold-load takes 45-90s and drops warm GPU prefix blocks
+      stabilizationWindowSeconds: 600
+      selectPolicy: Min
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 300

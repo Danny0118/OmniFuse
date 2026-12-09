@@ -1,0 +1,384 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: omnifuse-prod
+  labels:
+    app.kubernetes.io/part-of: omnifuse-v32
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: omnifuse-v32-policy
+  namespace: omnifuse-prod
+data:
+  rateLimitPolicy.json: |
+    {
+      "version": "3.2.0",
+      "providers": {
+        "anthropic": {
+          "regionAffinity": "us-east-1",
+          "rpmLimit": 1000,
+          "coldWriteItpmLimit": 80000,
+          "coldWriteSafetyWatermark": 0.80,
+          "maxConcurrentColdWrites": 6,
+          "softDeadlineAfterAnchorMs": 4000,
+          "retryBudgetMaxRatio": 0.15
+        },
+        "shadow_vllm": {
+          "baseUrl": "http://omnifuse-shadow-pod.omnifuse-prod.svc.cluster.local:8000/v1",
+          "maxConcurrent32kSlots": 4,
+          "softDeadlineAfterAnchorMs": 3500
+        }
+      },
+      "drrScheduler": {
+        "baseQuantumTokens": 12000,
+        "maxQueueWaitMs": 3000,
+        "resetDeficitOnEmpty": true,
+        "tiers": {
+          "enterprise": { "weight": 4 },
+          "standard": { "weight": 2 },
+          "starter": { "weight": 1 }
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: omnifuse-redis
+  namespace: omnifuse-prod
+spec:
+  serviceName: omnifuse-redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: omnifuse-redis
+  template:
+    metadata:
+      labels:
+        app: omnifuse-redis
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          args:
+            - "--appendonly"
+            - "yes"
+            - "--maxmemory"
+            - "2gb"
+            - "--maxmemory-policy"
+            - "volatile-lru"
+          ports:
+            - containerPort: 6379
+              name: redis
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "2560Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: omnifuse-redis
+  namespace: omnifuse-prod
+spec:
+  clusterIP: None
+  selector:
+    app: omnifuse-redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+      name: redis
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omnifuse-router
+  namespace: omnifuse-prod
+  labels:
+    app: omnifuse-router
+    tier: control-gateway
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: omnifuse-router
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: omnifuse-router
+        tier: control-gateway
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: omnifuse-router
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: omnifuse-router
+          image: ghcr.io/omnifuse/omnifuse-agent:3.2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4180
+              name: http
+          env:
+            - name: PORT
+              value: "4180"
+            - name: OMNIFUSE_DUAL_TRACK_MODE
+              value: "milestone_hybrid"
+            - name: REDIS_URL
+              value: "redis://omnifuse-redis.omnifuse-prod.svc.cluster.local:6379"
+            - name: SHADOW_POD_URL
+              value: "http://omnifuse-shadow-pod.omnifuse-prod.svc.cluster.local:8000/v1"
+            - name: POLICY_CONFIG_PATH
+              value: "/etc/omnifuse/rateLimitPolicy.json"
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: omnifuse-upstream-secrets
+                  key: anthropic-api-key
+          volumeMounts:
+            - name: policy-config
+              mountPath: /etc/omnifuse
+              readOnly: true
+            - name: tmp-scratch
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 4180
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 4180
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: policy-config
+          configMap:
+            name: omnifuse-v32-policy
+        - name: tmp-scratch
+          emptyDir:
+            sizeLimit: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: omnifuse-router
+  namespace: omnifuse-prod
+spec:
+  selector:
+    app: omnifuse-router
+  ports:
+    - name: http
+      port: 80
+      targetPort: 4180
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omnifuse-router-sticky-ingress
+  namespace: omnifuse-prod
+  annotations:
+    # Consistent hash by X-OmniFuse-Session header to preserve L0/L1/L2 prefix affinity
+    nginx.ingress.kubernetes.io/upstream-hash-by: "$http_x_omnifuse_session"
+    nginx.ingress.kubernetes.io/upstream-hash-by-subset: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: omnifuse.internal.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: omnifuse-router
+                port:
+                  number: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: omnifuse-router-hpa
+  namespace: omnifuse-prod
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: omnifuse-router
+  minReplicas: 3
+  maxReplicas: 12
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 65
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: omnifuse-router-pdb
+  namespace: omnifuse-prod
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: omnifuse-router
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omnifuse-shadow-pod
+  namespace: omnifuse-prod
+  labels:
+    app: omnifuse-shadow-pod
+    tier: shadow-inference
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: omnifuse-shadow-pod
+  template:
+    metadata:
+      labels:
+        app: omnifuse-shadow-pod
+        tier: shadow-inference
+    spec:
+      nodeSelector:
+        accelerator: nvidia-l40s
+      tolerations:
+        - key: "nvidia.com/gpu"
+          operator: "Exists"
+          effect: "NoSchedule"
+      containers:
+        - name: vllm-shadow-contributor
+          image: vllm/vllm-openai:v0.7.3
+          args:
+            - "--model"
+            - "Qwen/Qwen2.5-Coder-32B-Instruct-AWQ"
+            - "--port"
+            - "8000"
+            - "--max-model-len"
+            - "32768"
+            - "--enable-prefix-caching"
+            - "--enable-chunked-prefill"
+            - "--kv-cache-dtype"
+            - "fp8"
+            - "--gpu-memory-utilization"
+            - "0.90"
+            - "--max-num-seqs"
+            - "4"
+          ports:
+            - containerPort: 8000
+              name: openai-api
+          resources:
+            requests:
+              cpu: "4"
+              memory: "24Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "8"
+              memory: "32Gi"
+              nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: shm
+              mountPath: /dev/shm
+            - name: model-cache
+              mountPath: /root/.cache/huggingface
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 45
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 90
+            periodSeconds: 20
+      volumes:
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: "8Gi"
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: omnifuse-model-weights-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: omnifuse-shadow-pod
+  namespace: omnifuse-prod
+spec:
+  selector:
+    app: omnifuse-shadow-pod
+  ports:
+    - name: openai-api
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: omnifuse-strict-isolation
+  namespace: omnifuse-prod
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - omnifuse-shadow-pod
+          - omnifuse-redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: omnifuse-router
+      ports:
+        - protocol: TCP
+          port: 8000
+        - protocol: TCP
+          port: 6379
