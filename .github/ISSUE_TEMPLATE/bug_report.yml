@@ -1,0 +1,87 @@
+name: Bug report
+description: Report a reproducible defect in OmniFuse
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please search existing issues first, and include enough detail for maintainers to reproduce it.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: A clear, one-paragraph description of the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, prompts, or UI actions that trigger the bug.
+      placeholder: |
+        1. Run `npm start`
+        2. Send a fusion request with strategy `best_of_both`
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include error messages and stack traces.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: OmniFuse version
+      placeholder: "v3.2.1 (or commit SHA)"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Node.js version, Docker version, browser (if UI-related).
+      placeholder: "Windows 11, Node.js 22.12.0, Docker 27.1.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: providers
+    attributes:
+      label: Model providers in use
+      multiple: true
+      options:
+        - Local Ollama
+        - Local vLLM
+        - LM Studio
+        - Anthropic Claude
+        - OpenAI
+        - Google Gemini
+        - DeepSeek
+        - Offline demo mode
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Paste logs here. Remove API keys and personal paths before submitting.
+      render: shell
+    validations:
+      required: false

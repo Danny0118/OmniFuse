@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question (Q&A)
+    url: https://github.com/Danny0118/OmniFuse/discussions/categories/q-a
+    about: Usage questions, setup help, and architecture discussions belong in Discussions.
+  - name: Share an idea
+    url: https://github.com/Danny0118/OmniFuse/discussions/categories/ideas
+    about: Early-stage ideas can be discussed before becoming a tracked issue.
+  - name: Report a security vulnerability
+    url: https://github.com/Danny0118/OmniFuse/security/advisories/new
+    about: Please report vulnerabilities privately through GitHub Security Advisories, never in public issues.

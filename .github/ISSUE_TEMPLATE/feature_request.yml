@@ -1,0 +1,56 @@
+name: Feature request
+description: Propose a new capability or improvement for OmniFuse
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. Please describe the problem first, then the proposed solution. Check the [v3.3 roadmap](https://github.com/Danny0118/OmniFuse/blob/main/docs/V3_3_ROADMAP_AND_LAUNCH_KIT.md) before opening a duplicate.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to accomplish, and what blocks you today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the API, UI, or behavior you would like.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Fusion engine
+        - Prefix cache / cost
+        - MCP tools / sandbox
+        - Web Studio UI / i18n
+        - Kubernetes / deployment
+        - Benchmarks
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to submit a pull request for this feature.
+          required: false
